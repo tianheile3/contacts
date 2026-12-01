@@ -1,5 +1,751 @@
 <!DOCTYPE html>
-<html>
-<head><title>我的网页</title></head>
-<body><h1>你好，世界！</h1></body>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>通讯录</title>
+<style>
+:root{--bg:#f3f6fc;--card:#fff;--primary:#2f6bff;--primary-soft:#eaf0ff;--text:#1f2733;--muted:#8a94a6;--border:#e6eaf2;--shadow:0 10px 30px rgba(31,39,51,.06)}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
+.app{max-width:1180px;margin:0 auto;padding:24px}
+.header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}
+.title{font-size:22px;font-weight:700;letter-spacing:.5px}
+.summary{font-size:13px;color:var(--muted);margin-top:4px}
+.dept-count{margin-left:auto;font-size:12px;padding:2px 8px;border-radius:10px;background:#eef2f9;color:var(--muted);flex:none}
+.dept-item.active .dept-count{background:rgba(255,255,255,.22);color:#fff}
+.search{position:relative;width:280px}
+.search input{width:100%;height:42px;padding:0 14px 0 40px;border:1px solid var(--border);border-radius:12px;background:var(--card);font-size:14px;outline:none;transition:border-color .2s,box-shadow .2s}
+.search input:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+.search svg{position:absolute;left:13px;top:12px;width:18px;height:18px;fill:var(--muted)}
+.layout{display:grid;grid-template-columns:340px 1fr;gap:18px;align-items:start}
+.panel{background:var(--card);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+.dept-head{padding:16px 18px;border-bottom:1px solid var(--border);font-size:14px;font-weight:600;color:var(--muted)}
+.dept-list{list-style:none;margin:0;padding:8px;max-height:72vh;overflow:auto}
+.dept-item{width:100%;display:flex;align-items:center;gap:10px;padding:13px 12px;border:0;border-radius:10px;background:transparent;color:var(--text);font-size:15px;text-align:left;cursor:pointer;transition:background .18s,color .18s}
+.dept-item:hover{background:#f6f8fc}
+.dept-item.active{background:var(--primary);color:#fff}
+.chevron{width:0;height:0;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:7px solid currentColor;opacity:.55;flex:none;transition:transform .18s}
+.chevron.expanded{transform:rotate(90deg)}
+.dept-children{list-style:none;margin:0;padding:0}
+.folder{position:relative;width:21px;height:17px;border-radius:3px;background:var(--primary);flex:none;margin-top:3px}
+.folder:before{content:"";position:absolute;left:0;top:-4px;width:9px;height:5px;border-radius:2px 2px 0 0;background:inherit}
+.dept-item.active .folder{background:#fff}
+.dept-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.detail{padding:22px}
+.detail-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.detail-title{font-size:19px;font-weight:700}
+.badge{font-size:12px;color:var(--primary);background:var(--primary-soft);padding:5px 10px;border-radius:20px;font-weight:600}
+.member-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.member{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--border);border-radius:12px;background:#fff;transition:transform .18s,box-shadow .18s}
+.member:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(31,39,51,.08)}
+.avatar{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:600;flex:none}
+.avatar.male{background:#eef3fb;color:#5a7ab0}
+.avatar.female{background:#fdf0f3;color:#b76a86}
+.member-name{font-size:15px;font-weight:600}
+.member-tip{font-size:12px;color:var(--muted);margin-top:3px}
+.member-name,.member-tip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.empty{padding:46px 20px;text-align:center;color:var(--muted);font-size:14px}
+.empty svg{width:46px;height:46px;fill:#c9d3e4;margin-bottom:12px}
+.subdept{margin-bottom:14px}
+.subdept-title{font-size:13px;color:var(--muted);margin-bottom:8px}
+.subdept-list{display:flex;flex-wrap:wrap;gap:8px}
+.subdept-chip{padding:7px 12px;border:0;border-radius:8px;background:var(--primary-soft);color:var(--primary);font-size:13px;cursor:pointer}
+@media(max-width:768px){.app{padding:12px}.header{flex-direction:column;align-items:stretch}.search{width:100%}.layout{grid-template-columns:1fr}.dept-list{max-height:none}.detail{padding:16px}.member-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+<div class="header">
+<div><div class="title">通讯录</div><div class="summary" id="summary"></div></div>
+<div class="search">
+<svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg>
+<input id="keyword" type="search" placeholder="搜索部门或人员" autocomplete="off">
+</div>
+</div>
+<div class="layout">
+<section class="panel">
+<div class="dept-head">组织架构</div>
+<ul class="dept-list" id="deptList"></ul>
+</section>
+<section class="panel detail">
+<div class="detail-head">
+<div class="detail-title" id="detailTitle">请选择部门</div>
+<span class="badge" id="detailCount">0 人</span>
+</div>
+<div id="detailBody"></div>
+</section>
+</div>
+</div>
+<script>
+const departments=[
+  {
+    id:'d1',
+    name:'董事长',
+    members:[
+      {
+        name:'陈修',
+        gender:'male'
+      }
+    ]
+  },
+  {
+    id:'d2',
+    name:'副董事长',
+    members:[
+      {
+        name:'陈华胜',
+        gender:'male'
+      }
+    ]
+  },
+  {
+    id:'d3',
+    name:'CEO',
+    members:[
+      {
+        name:'王勇',
+        gender:'male'
+      }
+    ]
+  },
+  {
+    id:'d4',
+    name:'副总裁',
+    members:[
+      {
+        name:'周沅鑫',
+        gender:'male'
+      }
+    ]
+  },
+  {
+    id:'d5',
+    name:'运营中心',
+    members:[],
+    children:[
+      {
+        id:'d5-1',
+        name:'相亲事业部',
+        members:[
+          {
+            name:'蔡素瑛',
+            gender:'female'
+          },
+          {
+            name:'高雅',
+            gender:'female'
+          },
+          {
+            name:'蒋媚媚',
+            gender:'female'
+          },
+          {
+            name:'季越芳',
+            gender:'female'
+          },
+          {
+            name:'王莺',
+            gender:'female'
+          },
+          {
+            name:'叶爱',
+            gender:'female'
+          },
+          {
+            name:'袁卓琼',
+            gender:'female'
+          },
+          {
+            name:'周施雯',
+            gender:'female'
+          }
+        ]
+      },
+      {
+        id:'d5-2',
+        name:'商业运营部',
+        members:[
+          {
+            name:'杨泽',
+            gender:'male'
+          },
+          {
+            name:'张文超',
+            gender:'male'
+          },
+          {
+            name:'孙利',
+            gender:'male'
+          },
+          {
+            name:'范靖焕',
+            gender:'male'
+          },
+          {
+            name:'杨晨洁',
+            gender:'female'
+          },
+          {
+            name:'张楠',
+            gender:'female'
+          },
+          {
+            name:'张洲',
+            gender:'male'
+          }
+        ]
+      },
+      {
+        id:'d5-3',
+        name:'流量运营部',
+        members:[
+          {
+            name:'应璐',
+            gender:'female'
+          },
+          {
+            name:'方舒霞',
+            gender:'female'
+          },
+          {
+            name:'陈诗',
+            gender:'female'
+          },
+          {
+            name:'陈昱洁',
+            gender:'female'
+          },
+          {
+            name:'梁欢',
+            gender:'female'
+          },
+          {
+            name:'李嘉欣',
+            gender:'female'
+          },
+          {
+            name:'刘语',
+            gender:'female'
+          },
+          {
+            name:'李万里',
+            gender:'male'
+          },
+          {
+            name:'王子旭',
+            gender:'female'
+          },
+          {
+            name:'吴培伟',
+            gender:'female'
+          },
+          {
+            name:'张语',
+            gender:'female'
+          }
+        ]
+      },
+      {
+        id:'d5-4',
+        name:'安全部',
+        members:[
+          {
+            name:'陈志明',
+            gender:'male'
+          },
+          {
+            name:'陈妍',
+            gender:'female'
+          },
+          {
+            name:'刘珏',
+            gender:'female'
+          },
+          {
+            name:'钱双双',
+            gender:'female'
+          },
+          {
+            name:'徐升',
+            gender:'male'
+          },
+          {
+            name:'张萍',
+            gender:'female'
+          }
+        ]
+      },
+      {
+        id:'d5-5',
+        name:'生活电商事业部',
+        members:[
+          {
+            name:'尹佳佳',
+            gender:'female'
+          },
+          {
+            name:'彭晶舵',
+            gender:'female'
+          },
+          {
+            name:'张慧珠',
+            gender:'female'
+          },
+          {
+            name:'周慧敏(福尔摩斯鸽)',
+            gender:'female'
+          }
+        ]
+      },
+      {
+        id:'d5-6',
+        name:'公共关系部',
+        members:[
+          {
+            name:'陈丽萍',
+            gender:'female'
+          },
+          {
+            name:'高万洁',
+            gender:'female'
+          },
+          {
+            name:'胡婧妍',
+            gender:'female'
+          },
+          {
+            name:'金扬',
+            gender:'male'
+          },
+          {
+            name:'娄杭锋',
+            gender:'male'
+          },
+          {
+            name:'王珊珊',
+            gender:'female'
+          },
+          {
+            name:'谢晨雨',
+            gender:'female'
+          },
+          {
+            name:'郑宇皓',
+            gender:'male'
+          }
+        ]
+      },
+      {
+        id:'d5-7',
+        name:'视频设计部',
+        members:[
+          {
+            name:'崔晟荣',
+            gender:'male'
+          },
+          {
+            name:'吴新航',
+            gender:'male'
+          },
+          {
+            name:'张惠梅',
+            gender:'female'
+          },
+          {
+            name:'张家民',
+            gender:'male'
+          },
+          {
+            name:'朱章林',
+            gender:'male'
+          }
+        ]
+      }
+    ]
+  },
+  {
+    id:'d6',
+    name:'内容发展事业部',
+    members:[
+      {
+        name:'陆奕雯',
+        gender:'female'
+      },
+      {
+        name:'何勇纬',
+        gender:'male'
+      }
+    ]
+  },
+  {
+    id:'d7',
+    name:'互动营销部',
+    members:[
+      {
+        name:'周文婷',
+        gender:'female'
+      },
+      {
+        name:'曹勤',
+        gender:'female'
+      },
+      {
+        name:'陈广',
+        gender:'male'
+      },
+      {
+        name:'丁丽明',
+        gender:'female'
+      },
+      {
+        name:'傅建玲',
+        gender:'female'
+      },
+      {
+        name:'罗游春',
+        gender:'male'
+      },
+      {
+        name:'毛晓峰',
+        gender:'male'
+      },
+      {
+        name:'王磊翔',
+        gender:'male'
+      },
+      {
+        name:'邢芬',
+        gender:'female'
+      }
+    ]
+  },
+  {
+    id:'d8',
+    name:'研发部',
+    members:[
+      {
+        name:'陈昌',
+        gender:'male'
+      },
+      {
+        name:'方晶晶',
+        gender:'female'
+      },
+      {
+        name:'胡凯(左腿)',
+        gender:'male'
+      },
+      {
+        name:'李铭',
+        gender:'male'
+      },
+      {
+        name:'林帮豪',
+        gender:'male'
+      },
+      {
+        name:'沈冬琴',
+        gender:'female'
+      },
+      {
+        name:'盛晨亮',
+        gender:'male'
+      },
+      {
+        name:'王立震',
+        gender:'male'
+      },
+      {
+        name:'张锡刚',
+        gender:'male'
+      },
+      {
+        name:'赵聪聪',
+        gender:'male'
+      }
+    ]
+  },
+  {
+    id:'d9',
+    name:'人力资源部',
+    members:[
+      {
+        name:'李肖肖',
+        gender:'female'
+      },
+      {
+        name:'段小慧',
+        gender:'female'
+      },
+      {
+        name:'高峻',
+        gender:'male'
+      },
+      {
+        name:'来浩(无)',
+        gender:'male'
+      }
+    ]
+  },
+  {
+    id:'d10',
+    name:'财务部',
+    members:[
+      {
+        name:'张海燕',
+        gender:'female'
+      },
+      {
+        name:'郭爽',
+        gender:'female'
+      },
+      {
+        name:'何欣宇',
+        gender:'female'
+      },
+      {
+        name:'胡杨芳',
+        gender:'female'
+      },
+      {
+        name:'谢腾飞',
+        gender:'female'
+      },
+      {
+        name:'张琴芳',
+        gender:'female'
+      }
+    ]
+  },
+  {
+    id:'d11',
+    name:'杭州十九楼电子商务有限公司',
+    members:[],
+    children:[
+      {
+        id:'d11-1',
+        name:'骆芯雨',
+        members:[
+          {
+            name:'骆芯雨',
+            gender:'female'
+          }
+        ]
+      },
+      {
+        id:'d11-2',
+        name:'综管部',
+        members:[
+          {
+            name:'陶丹丹',
+            gender:'female'
+          },
+          {
+            name:'钭玲飞',
+            gender:'female'
+          },
+          {
+            name:'赵佳平',
+            gender:'male'
+          }
+        ]
+      },
+      {
+        id:'d11-3',
+        name:'营销部',
+        members:[
+          {
+            name:'俞慧强',
+            gender:'male'
+          },
+          {
+            name:'裘晶',
+            gender:'female'
+          }
+        ]
+      },
+      {
+        id:'d11-4',
+        name:'运营部',
+        members:[
+          {
+            name:'陈芸',
+            gender:'female'
+          },
+          {
+            name:'唐彩霞',
+            gender:'female'
+          },
+          {
+            name:'王涛',
+            gender:'female'
+          },
+          {
+            name:'许诺',
+            gender:'female'
+          }
+        ]
+      }
+    ]
+  },
+  {
+    id:'d12',
+    name:'台州十九楼',
+    members:[],
+    count:6
+  },
+  {
+    id:'d13',
+    name:'嘉兴十九楼网络科技有限公司',
+    members:[],
+    count:72
+  },
+  {
+    id:'d14',
+    name:'重庆购物狂网络技术有限公司',
+    members:[],
+    count:10
+  }
+];
+let activeId=departments[0].id;
+let keyword='';
+let expandedIds=new Set(['d5']);
+const deptList=document.getElementById('deptList');
+const detailTitle=document.getElementById('detailTitle');
+const detailCount=document.getElementById('detailCount');
+const detailBody=document.getElementById('detailBody');
+const emptySvg='<svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>';
+
+function deptCount(d){
+if(typeof d.count==='number')return d.count;
+var n=(d.members||[]).length;
+(d.children||[]).forEach(function(c){n+=deptCount(c)});
+return n;
+}
+
+function totalCount(list){
+return list.reduce(function(sum,d){return sum+deptCount(d)},0);
+}
+
+function hangzhouCount(){
+return departments.filter(function(d){return typeof d.count!=='number'}).reduce(function(sum,d){return sum+deptCount(d)},0);
+}
+
+function renderSummary(){
+document.getElementById('summary').textContent='杭州 '+hangzhouCount()+' 人 · 全部 '+totalCount(departments)+' 人 · 时间：2026.12.01';
+}
+
+function findDept(list,id){
+for(var i=0;i<list.length;i++){
+if(list[i].id===id)return list[i];
+if(list[i].children){var found=findDept(list[i].children,id);if(found)return found}
+}
+return null;
+}
+
+function containsDept(d,id){
+if(d.id===id)return true;
+return (d.children||[]).some(function(c){return containsDept(c,id)});
+}
+
+function matchDept(d,q){
+if(!q)return true;
+if(d.name.toLowerCase().includes(q))return true;
+return (d.children||[]).some(function(c){return matchDept(c,q)});
+}
+
+function createDeptNode(d,depth){
+const li=document.createElement('li');
+const btn=document.createElement('button');
+btn.type='button';
+btn.className='dept-item'+(d.id===activeId?' active':'');
+btn.style.paddingLeft=(12+depth*16)+'px';
+const hasChildren=d.children&&d.children.length;
+btn.innerHTML='<span class="chevron"></span><span class="folder"></span><span class="dept-name"></span><span class="dept-count"></span>';
+const chevron=btn.querySelector('.chevron');
+if(hasChildren){if(expandedIds.has(d.id))chevron.classList.add('expanded')}else{chevron.style.visibility='hidden'}
+btn.querySelector('.dept-name').textContent=d.name;
+btn.querySelector('.dept-count').textContent=deptCount(d)+' 人';
+btn.addEventListener('click',function(){
+activeId=d.id;
+if(hasChildren){if(expandedIds.has(d.id))expandedIds.delete(d.id);else expandedIds.add(d.id)}
+renderDepartments();
+renderDetail();
+});
+li.appendChild(btn);
+if(hasChildren&&expandedIds.has(d.id)){
+const ul=document.createElement('ul');
+ul.className='dept-children';
+d.children.forEach(function(c){ul.appendChild(createDeptNode(c,depth+1))});
+li.appendChild(ul);
+}
+return li;
+}
+
+function renderDepartments(){
+const list=departments.filter(function(d){return matchDept(d,keyword)});
+deptList.innerHTML='';
+list.forEach(function(d){deptList.appendChild(createDeptNode(d,0))});
+if(!list.length){deptList.innerHTML='<li class="empty">无匹配部门</li>'}
+}
+
+function renderDetail(){
+const dept=findDept(departments,activeId);
+if(!dept){detailTitle.textContent='请选择部门';detailCount.textContent='0 人';detailBody.innerHTML='<div class="empty">'+emptySvg+'<div>暂无数据</div></div>';return}
+const members=dept.members.filter(function(m){return m.name.toLowerCase().includes(keyword)});
+detailTitle.textContent=dept.name;
+detailCount.textContent=deptCount(dept)+' 人';
+detailBody.innerHTML='';
+if(dept.children&&dept.children.length){
+const wrap=document.createElement('div');
+wrap.className='subdept';
+const title=document.createElement('div');
+title.className='subdept-title';
+title.textContent='子部门';
+const list=document.createElement('div');
+list.className='subdept-list';
+dept.children.forEach(function(c){
+const chip=document.createElement('button');
+chip.type='button';
+chip.className='subdept-chip';
+chip.textContent=c.name;
+chip.addEventListener('click',function(){activeId=c.id;departments.forEach(function(p){if((p.children||[]).some(function(x){return x.id===c.id}))expandedIds.add(p.id)});renderDepartments();renderDetail()});
+list.appendChild(chip);
+});
+wrap.appendChild(title);
+wrap.appendChild(list);
+detailBody.appendChild(wrap);
+}
+if(!members.length){
+if(typeof dept.count==='number'){detailBody.insertAdjacentHTML('beforeend','<div class="empty"><div>仅记录人数：'+dept.count+' 人</div></div>');return}
+detailBody.insertAdjacentHTML('beforeend','<div class="empty">'+emptySvg+'<div>暂无人员数据</div></div>');return
+}
+const grid=document.createElement('div');
+grid.className='member-grid';
+members.forEach(function(m){
+const card=document.createElement('div');
+card.className='member';
+card.innerHTML='<div class="avatar"></div><div><div class="member-name"></div><div class="member-tip">点击可查看详情</div></div>';
+card.querySelector('.avatar').classList.add(m.gender);
+card.querySelector('.avatar').textContent=m.name.slice(0,1);
+card.querySelector('.member-name').textContent=m.name;
+grid.appendChild(card);
+});
+detailBody.appendChild(grid);
+}
+
+document.getElementById('keyword').addEventListener('input',function(e){
+keyword=e.target.value.trim().toLowerCase();
+const visible=departments.filter(function(d){return matchDept(d,keyword)});
+if(visible.length&&!visible.some(function(d){return containsDept(d,activeId)})){activeId=visible[0].id}
+renderDepartments();
+renderDetail();
+});
+
+renderDepartments();
+renderDetail();
+renderSummary();
+</script>
+</body>
 </html>
